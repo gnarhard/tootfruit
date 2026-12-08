@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { createStore } from '../src/js/storage.js';
 import {
   sanitizeName, insertEntry, createLocalLeaderboard, createRemoteLeaderboard, createLeaderboard, LEADERBOARD_SIZE,
+  getDeviceId, DEVICE_ID_PATTERN,
 } from '../src/js/leaderboard.js';
+import { STORAGE_KEYS } from '../src/js/storage.js';
 
 test('sanitizeName uppercases, strips symbols, caps at 8', () => {
   assert.equal(sanitizeName('  bob<script> '), 'BOBSCRIP');
@@ -20,6 +22,62 @@ test('insertEntry sorts desc, ties go to the earlier score, keeps top 10', () =>
   assert.equal(tie.rank, 1);
   const low = insertEntry(entries, { name: 'LOW', score: 0, ts: 100 });
   assert.equal(low.rank, -1);
+});
+
+test('insertEntry keeps one entry per name: a higher score replaces it', () => {
+  const start = insertEntry([], { name: 'AMY', score: 5, ts: 1 }).entries;
+  const higher = insertEntry(start, { name: 'AMY', score: 9, ts: 2 });
+  assert.deepEqual(higher.entries, [{ name: 'AMY', score: 9, ts: 2 }]);
+  assert.equal(higher.rank, 0);
+});
+
+test('insertEntry ignores a lower or equal score for the same name, ranks the best', () => {
+  const start = [
+    { name: 'BO', score: 20, ts: 1 },
+    { name: 'AMY', score: 9, ts: 2 },
+  ];
+  for (const score of [3, 9]) {
+    const res = insertEntry(start, { name: 'AMY', score, ts: 3 });
+    assert.equal(res.entries, start);
+    assert.equal(res.rank, 1);
+  }
+});
+
+test('local leaderboard shows only the best score per name', async () => {
+  const lb = createLocalLeaderboard(createStore(null));
+  await lb.submit('amy', 4, 1);
+  await lb.submit('AMY', 10, 2);
+  await lb.submit('amy', 7, 3);
+  await lb.submit('bo', 7, 4);
+  assert.deepEqual(
+    (await lb.top()).map((e) => [e.name, e.score]),
+    [['AMY', 10], ['BO', 7]],
+  );
+});
+
+test('getDeviceId creates one id and reuses it; replaces a bad stored value', () => {
+  const store = createStore(null);
+  let made = 0;
+  const make = () => `device-${++made}-0000000000`;
+  const first = getDeviceId(store, make);
+  assert.match(first, DEVICE_ID_PATTERN);
+  assert.equal(getDeviceId(store, make), first);
+  assert.equal(made, 1);
+  store.set(STORAGE_KEYS.device, 'bad id!');
+  assert.equal(getDeviceId(store, make), 'device-2-0000000000');
+  assert.match(getDeviceId(createStore(null)), DEVICE_ID_PATTERN); // default generator
+});
+
+test('remote submit sends the device id', async () => {
+  const bodies = [];
+  const fetchFn = async (url, init) => {
+    if (init.body) bodies.push(JSON.parse(init.body));
+    return { ok: true, json: async () => (url.endsWith('/runs') ? { runId: 'r1' } : { entries: [], rank: -1 }) };
+  };
+  const lb = createRemoteLeaderboard({ baseUrl: 'https://x', deviceId: 'dev-1234567890abcdef', fetchFn, fallback: null });
+  lb.startRun();
+  await lb.submit('amy', 1);
+  assert.equal(bodies[0].deviceId, 'dev-1234567890abcdef');
 });
 
 test('local leaderboard persists across instances', async () => {

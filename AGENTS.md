@@ -85,7 +85,7 @@ licenses/               asset licenses
 ```
 POST /runs                          → 201 { runId }         at PLAY (also wakes the machine)
 GET  /scores                        → 200 { entries: [{ name, score, ts }] }
-POST /scores { runId, name, score } → 201 { entries, rank } (rank 0-based in top 10, or -1)
+POST /scores { runId, deviceId, name, score } → 201 { entries, rank } (rank 0-based in top 10, or -1)
 GET  /healthz                       → ok
 ```
 
@@ -93,6 +93,9 @@ GET  /healthz                       → ok
   server-measured time since its run started is rejected with 422.
 - `server/src/score-bounds.js` must match `GAME_CONFIG` spawn settings, and both `sanitizeName`s must agree.
   `test/server-sync.test.js` enforces this; update both sides together.
+- One entry per device + name: a new score replaces it only if higher; `rank` points at the kept entry.
+  `deviceId` is a random id the client keeps in localStorage (`tootfruit.device`); it is never returned.
+  Missing/invalid ids get a per-run key (no merging). The local board applies the same rule per name.
 - CORS origins come from `ALLOWED_ORIGINS` in `server/fly.toml`.
 - The client times out after 5 s and falls back to the per-device board; the game never blocks on the network.
 

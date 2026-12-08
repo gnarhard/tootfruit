@@ -65,8 +65,9 @@ before game over. Fly takes daily volume snapshots (5-day retention).
 ```
 POST /runs                          → { runId }          (at game start)
 GET  /scores                        → { entries: [{ name, score, ts }] }
-POST /scores { runId, name, score } → { entries, rank }
+POST /scores { runId, deviceId, name, score } → { entries, rank }
 ```
 
-Runs are single-use; scores are bounded by the time since their run started. The client falls
+Runs are single-use; scores are bounded by the time since their run started. Each device keeps
+one entry per name: only a higher score replaces it. The client falls
 back to the per-device board on errors or after 5 s. Local server: `npm --prefix server run dev`.

@@ -1,6 +1,8 @@
 import { isPlausibleScore } from './score-bounds.js';
 
 export const NAME_MAX_LENGTH = 8;
+/** Same pattern the client generates (src/js/leaderboard.js). */
+export const DEVICE_ID_PATTERN = /^[A-Za-z0-9-]{16,64}$/;
 const MAX_BODY_BYTES = 1024;
 const PREFLIGHT_MAX_AGE = '86400';
 
@@ -55,11 +57,14 @@ function readJson(req) {
  *
  *   GET  /scores                       → { entries }
  *   POST /runs                         → { runId }        (call when a game starts)
- *   POST /scores { runId, name, score } → { entries, rank }
+ *   POST /scores { runId, deviceId, name, score } → { entries, rank }
  *   GET  /healthz                      → ok
  *
  * A score must be submitted with a fresh run id, and can't exceed what the
  * spawn schedule allows in the server-measured time since that run began.
+ * One entry per device + name is kept (the best score). Clients without a
+ * valid deviceId (pages loaded before it existed) get a per-run key, so
+ * their scores never merge.
  *
  * @param {{
  *   store: ReturnType<import('./store.js').createStore>,
@@ -123,7 +128,9 @@ export function createApp({ store, allowedOrigins, limits, now = Date.now }) {
       const started = store.takeRun(body.runId, t);
       if (started === null) throw new HttpError(409, 'unknown or used run');
       if (!isPlausibleScore(body.score, (t - started) / 1000)) throw new HttpError(422, 'implausible score');
-      return send(res, 201, store.addScore(name, body.score, t));
+      const device =
+        typeof body.deviceId === 'string' && DEVICE_ID_PATTERN.test(body.deviceId) ? body.deviceId : `run-${body.runId}`;
+      return send(res, 201, store.addScore(device, name, body.score, t));
     }
 
     throw new HttpError(404, 'not found');

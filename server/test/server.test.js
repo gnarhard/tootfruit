@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { createStore } from '../src/store.js';
 import { createApp, sanitizeName } from '../src/app.js';
 import { createRateLimiter } from '../src/rate-limit.js';
@@ -45,11 +49,14 @@ async function withServer(fn, { clock = { t: 1_000_000 }, limits } = {}) {
   }
 }
 
-async function playAndSubmit(call, clock, { name = 'AMY', score = 3, seconds = 20 } = {}) {
+async function playAndSubmit(call, clock, { name = 'AMY', score = 3, seconds = 20, deviceId } = {}) {
   const run = await call('POST', '/runs');
   clock.t += seconds * 1000;
-  return call('POST', '/scores', { runId: run.body.runId, name, score });
+  return call('POST', '/scores', { runId: run.body.runId, deviceId, name, score });
 }
+
+const PHONE = 'phone-0000000000000001';
+const LAPTOP = 'laptop-000000000000002';
 
 test('max spawns follows the client schedule', () => {
   assert.equal(maxSpawns(1.4), 0);
@@ -142,4 +149,48 @@ test('oversized body is rejected', async () => {
     const res = await call('POST', '/scores', { runId: 'x', name: 'A'.repeat(5000), score: 1 });
     assert.equal(res.status, 413);
   });
+});
+
+test('same device + name keeps only its best score', async () => {
+  await withServer(async ({ call, clock }) => {
+    await playAndSubmit(call, clock, { deviceId: PHONE, name: 'amy', score: 4 });
+    await playAndSubmit(call, clock, { deviceId: PHONE, name: 'bo', score: 6 });
+    const higher = await playAndSubmit(call, clock, { deviceId: PHONE, name: 'AMY', score: 8 });
+    assert.equal(higher.body.rank, 0);
+    const lower = await playAndSubmit(call, clock, { deviceId: PHONE, name: 'amy', score: 2 });
+    assert.equal(lower.status, 201);
+    assert.equal(lower.body.rank, 0, 'points at the kept best entry');
+    const { entries } = (await call('GET', '/scores')).body;
+    assert.deepEqual(entries.map((e) => [e.name, e.score]), [['AMY', 8], ['BO', 6]]);
+    assert.ok(entries.every((e) => !('device' in e)), 'device ids are never exposed');
+  });
+});
+
+test('same name on different devices, or without a device id, stays separate', async () => {
+  await withServer(async ({ call, clock }) => {
+    await playAndSubmit(call, clock, { deviceId: PHONE, score: 5 });
+    await playAndSubmit(call, clock, { deviceId: LAPTOP, score: 4 });
+    await playAndSubmit(call, clock, { score: 3 });
+    await playAndSubmit(call, clock, { deviceId: 'bad id', score: 2 });
+    const { entries } = (await call('GET', '/scores')).body;
+    assert.deepEqual(entries.map((e) => e.score), [5, 4, 3, 2]);
+  });
+});
+
+test('store migrates a v1 database (no device column)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
+  const file = path.join(dir, 'v1.db');
+  try {
+    const old = new DatabaseSync(file);
+    old.exec(`CREATE TABLE scores (id INTEGER PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL, ts INTEGER NOT NULL);
+      INSERT INTO scores (name, score, ts) VALUES ('AMY', 5, 1), ('AMY', 3, 2);`);
+    old.close();
+    const store = createStore(file);
+    assert.deepEqual(store.top().map((e) => [e.name, e.score]), [['AMY', 5], ['AMY', 3]]);
+    assert.equal(store.addScore(PHONE, 'AMY', 9, 3).rank, 0);
+    assert.equal(store.top().length, 3);
+    store.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

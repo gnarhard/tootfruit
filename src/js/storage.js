@@ -1,6 +1,7 @@
 export const STORAGE_KEYS = Object.freeze({
   fruit: 'tootfruit.fruit',
   leaderboard: 'tootfruit.leaderboard',
+  device: 'tootfruit.device',
 });
 
 /**
