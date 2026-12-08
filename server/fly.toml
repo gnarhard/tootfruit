@@ -1,0 +1,38 @@
+# Toot Fruit leaderboard: one small machine + SQLite on a volume, scaled to zero.
+# First deploy: see ../README.md ("Leaderboard on Fly.io").
+app = "tootfruit-leaderboard"
+primary_region = "dfw"
+kill_signal = "SIGINT"
+kill_timeout = 5
+
+[env]
+  PORT = "8080"
+  DATABASE_PATH = "/data/leaderboard.db"
+  # Comma-separated. Add your custom domain and the Pages preview URL if wanted.
+  ALLOWED_ORIGINS = "https://tootfruit.com,https://www.tootfruit.com,https://tootfruit.pages.dev"
+
+[[mounts]]
+  source = "leaderboard_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    grace_period = "5s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "2s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

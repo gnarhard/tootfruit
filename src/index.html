@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"{{htmlAttrs}}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{pageTitle}}</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" content="{{bg}}">
+<link rel="canonical" href="{{origin}}{{canonicalPath}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Toot Fruit">
+<meta property="og:title" content="{{ogTitle}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{origin}}{{canonicalPath}}">
+<meta property="og:image" content="{{origin}}/og.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta name="twitter:card" content="summary">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Toot Fruit">
+<meta name="tootfruit-api" content="{{apiBase}}">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icons/Icon-192.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="modulepreload" href="{{js}}">{{preloads}}
+{{pendingScript}}
+<style>{{css}}</style>
+</head>
+<body>
+<main id="toot" class="toot" data-fruit="{{fruitId}}" style="--bg:{{bg}};--bg-edge:{{bgEdge}};--text:{{text}};--contrast:{{contrast}}"{{tootHidden}}>
+  <h1 class="toot-title" data-el="title">{{fruitTitle}}</h1>
+  <div class="swipe-hint" aria-hidden="true"><span class="swipe-icon"></span>swipe</div>
+  <div class="stage">
+    <button class="fruit" type="button" data-el="fruit" aria-label="Play {{fruitTitle}} toot">
+      <span class="fruit-scale" data-el="scale"><span class="fruit-wobble" data-el="wobble">
+        <img class="fruit-layer" data-el="layer" src="{{fruitSrc}}" alt="" width="420" height="420" draggable="false" fetchpriority="high">
+        <img class="fruit-layer" data-el="layer" alt="" width="420" height="420" draggable="false" style="opacity:0">
+      </span></span>
+    </button>
+    <div class="tap-hint" aria-hidden="true"><span class="tap-arrow">↑</span>tap that</div>
+  </div>
+  <button class="nav nav-prev" type="button" data-el="prev" aria-label="Previous fruit"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+  <button class="nav nav-next" type="button" data-el="next" aria-label="Next fruit"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+  <footer class="toot-footer">
+    <a class="bevel-btn" href="/toot-fairy" data-el="fairy-link">visit the toot fairy</a>
+    <p>an extremely serious project by <a href="https://gnarhard.com" target="_blank" rel="noopener">gnarhard</a></p>
+  </footer>
+</main>
+<section id="fairy" class="fairy" aria-label="Toot Fairy game"{{fairyHidden}}></section>
+<noscript><div class="notice">Toot Fruit needs JavaScript. Please enable it and reload.</div></noscript>
+<script nomodule>document.body.insertAdjacentHTML('beforeend','<div class="notice">Your browser is too old for Toot Fruit. Please update it.</div>')</script>
+<script type="module" src="{{js}}"></script>
+</body>
+</html>

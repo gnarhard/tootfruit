@@ -1,0 +1,325 @@
+/* Registered so colour changes interpolate linearly (AGENTS.md requirement).
+   Browsers without @property simply snap to the new colour. */
+@property --bg { syntax: '<color>'; inherits: true; initial-value: #fe9e57; }
+@property --bg-edge { syntax: '<color>'; inherits: true; initial-value: #feac70; }
+@property --text { syntax: '<color>'; inherits: true; initial-value: #fff; }
+@property --contrast { syntax: '<color>'; inherits: true; initial-value: #fff; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  font: 16px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html[data-pending] body { opacity: 0; animation: reveal 0s 1.5s forwards; }
+@keyframes reveal { to { opacity: 1; } }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+img { display: block; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+/* ── Bevelled outline button (Flutter BeveledRectangleBorder) ─────────── */
+.bevel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 228px;
+  height: 40px;
+  padding: 0 24px;
+  font-size: 12px;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  corner-shape: bevel;
+}
+
+/* ── Fruit page ───────────────────────────────────────────────────────── */
+.toot {
+  --size: clamp(120px, min(70vw, calc(100vh - 64px - 96px)), 420px);
+  --size: clamp(120px, min(70vw, calc(100dvh - 64px - 96px)), 420px);
+  position: fixed;
+  inset: 0;
+  color: var(--text);
+  background: linear-gradient(to left, var(--bg-edge), var(--bg), var(--bg-edge));
+  transition: --bg 320ms linear, --bg-edge 320ms linear, --text 320ms linear, --contrast 320ms linear;
+  touch-action: none;
+}
+.toot-title {
+  margin: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  font-size: 18px;
+  font-weight: 400;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+@media (min-width: 301px) { .toot-title { font-size: 26px; } }
+@media (min-width: 801px) { .toot-title { font-size: 48px; } }
+
+.swipe-hint {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 14px;
+  animation: pulse 3s ease-in infinite alternate;
+  pointer-events: none;
+}
+.swipe-icon {
+  width: 48px;
+  height: 48px;
+  background: currentColor;
+  -webkit-mask: url(/assets/img/swipe.webp) center / contain no-repeat;
+  mask: url(/assets/img/swipe.webp) center / contain no-repeat;
+}
+@keyframes pulse { from { opacity: 0; } to { opacity: 1; } }
+
+.stage {
+  position: absolute;
+  inset: 64px 0 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.fruit {
+  width: var(--size);
+  height: var(--size);
+  pointer-events: auto;
+  border-radius: 50%;
+}
+.fruit-scale, .fruit-wobble { display: block; width: 100%; height: 100%; }
+.fruit-scale { transform: scale(0.7); }
+.fruit-wobble { position: relative; }
+.fruit-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.tap-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 20px;
+  color: var(--contrast);
+}
+.tap-arrow { font-size: 14px; line-height: 1; }
+
+.nav {
+  display: none;
+  position: absolute;
+  top: 50%;
+  margin-top: -30px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  background: rgb(255 255 255 / 0.25);
+  transition: background-color 150ms;
+}
+.nav:hover { background: rgb(255 255 255 / 0.4); }
+.nav-prev { left: 16px; }
+.nav-next { right: 16px; }
+@media (min-width: 1025px) { .nav { display: flex; } }
+
+.toot-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.toot-footer p { margin: 0; }
+.toot-footer p a { color: inherit; text-decoration: none; border-bottom: 0.5px solid currentColor; }
+
+/* ── Toot Fairy ───────────────────────────────────────────────────────── */
+.fairy {
+  --sky: #53baf3;
+  --sky-2: #43b6f6;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--sky);
+  background:
+    url(/assets/img/clouds_top_smaller.webp) center / cover no-repeat,
+    url(/assets/img/clouds_bottom_smaller.webp) center / cover no-repeat,
+    repeating-linear-gradient(124deg, var(--sky) 0 72px, var(--sky-2) 72px 144px);
+}
+.fairy-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+/* Stays above the game-over overlay so Back always works. */
+.fairy-bar {
+  position: relative;
+  z-index: 1;
+  height: 64px;
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
+  align-items: center;
+  pointer-events: none;
+}
+.fairy-bar > * { pointer-events: auto; }
+.fairy-bar h1 {
+  margin: 0;
+  text-align: center;
+  font-size: 28px;
+  font-weight: 900;
+  color: rgb(67 182 246 / 0.6);
+  text-shadow: 1px 1px 2px rgb(0 0 255 / 0.2);
+  pointer-events: none;
+}
+.icon-btn {
+  width: 48px;
+  height: 48px;
+  margin-left: 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.fairy-score {
+  text-align: right;
+  padding-right: 16px;
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--sky-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.fairy-start {
+  position: absolute;
+  inset: 64px 0 0;
+  display: flex;
+  flex-direction: column;
+}
+.scene {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.scene > * { grid-area: 1 / 1; }
+.scene-ring, .scene-cloud { width: min(100vw, 720px); height: auto; pointer-events: none; }
+.scene-ring { animation: spin 10s linear infinite; will-change: transform; }
+.scene-cloud { width: min(80vw, 576px); }
+@media (min-width: 401px) { .scene-cloud { width: min(100vw, 720px); } }
+.scene-fairy { width: min(33vw, 240px); transform: scale(0.8); touch-action: manipulation; }
+.scene-fairy-bob { display: block; animation: bob 250ms linear infinite alternate; will-change: transform; }
+.scene-fairy img { width: 100%; height: auto; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes bob { to { transform: translateY(24px); } }
+
+.fairy-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+.fairy-actions .bevel-btn { background: #fff; color: var(--sky); border-color: var(--sky); box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.fairy-actions p { margin: 0; font-size: 16px; font-weight: 600; }
+
+/* Game over */
+.over {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  align-items: safe center;
+  color: #fff;
+  background: rgb(0 0 0 / 0);
+  transition: background-color 300ms linear;
+}
+.over.is-shown { background: rgb(0 0 0 / 0.5); }
+.over-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 80px 24px 32px;
+  text-align: center;
+  text-shadow: 2px 2px 6px rgb(0 0 0 / 0.47);
+}
+.over-title { margin: 0; font-size: 42px; font-weight: 900; letter-spacing: 4px; opacity: 0; }
+.over-score { display: flex; flex-direction: column; transform: scale(0); }
+.over-score span { font-size: 18px; font-weight: 600; letter-spacing: 2px; color: rgb(255 255 255 / 0.7); }
+.over-score strong { font-size: 64px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.over.is-shown .over-title { animation: drop 500ms 100ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.over.is-shown .over-score { animation: pop 300ms 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes drop { from { opacity: 0; transform: translateY(-100px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+.over-fruits { margin: 0; max-width: 32em; font-size: 20px; line-height: 1.2; word-break: break-all; text-shadow: none; }
+
+.over-name, .board { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: fade 300ms both; }
+@keyframes fade { from { opacity: 0; } }
+.over-name label { font-size: 16px; font-weight: 600; letter-spacing: 2px; color: rgb(255 255 255 / 0.7); }
+.over-name input {
+  width: 200px;
+  padding: 4px 0;
+  font: 900 24px/1.2 inherit;
+  letter-spacing: 4px;
+  text-align: center;
+  text-transform: uppercase;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.54);
+  border-radius: 0;
+  outline: none;
+}
+.over-name input:focus { border-bottom-color: #fff; }
+.over-buttons { display: flex; gap: 24px; }
+.text-btn { padding: 8px 12px; font-size: 18px; font-weight: 900; letter-spacing: 2px; color: #fff; }
+.text-btn-dim { color: rgb(255 255 255 / 0.54); }
+.board h3 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: 3px; }
+.board ol { margin: 0; padding: 0; list-style: none; font-size: 16px; font-weight: 600; text-shadow: none; }
+.board li { display: grid; grid-template-columns: 32px 120px auto; padding: 4px 16px; margin: 1px 0; text-align: left; color: rgb(255 255 255 / 0.7); }
+.board li.is-player { color: #fff; font-weight: 900; background: rgb(255 255 255 / 0.15); border-radius: 4px; }
+.board li span:nth-child(2) { letter-spacing: 2px; }
+.board .board-empty { display: block; text-align: center; }
+.board-note { margin: 0; font-size: 12px; color: rgb(255 255 255 / 0.7); }
+.board .text-btn { margin-top: 12px; font-size: 20px; }
+
+.notice {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  text-align: center;
+  color: #e0e0e0;
+  background: #1a1a2e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-ring, .scene-fairy-bob, .swipe-hint { animation: none; }
+  .swipe-hint { opacity: 1; }
+}

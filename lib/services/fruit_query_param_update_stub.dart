@@ -1,1 +1,0 @@
-void replaceBrowserUrl(Uri uri) {}

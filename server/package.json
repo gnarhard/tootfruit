@@ -1,0 +1,12 @@
+{
+  "name": "tootfruit-leaderboard",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node src/main.js",
+    "dev": "DATABASE_PATH=./dev.db ALLOWED_ORIGINS=http://localhost:8788 PORT=8787 node --watch src/main.js",
+    "test": "node --test test/"
+  }
+}
