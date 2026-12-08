@@ -6,6 +6,7 @@ import { Renderer } from './renderer.js';
 import { buildAtlas, disposeAtlas } from './atlas.js';
 import { createTrail } from './trail.js';
 import { createQualityGovernor } from './quality.js';
+import { renderBoard, showBoardLoading } from './board-view.js';
 
 const MAX_FRUIT_PX = 80;
 const MAX_DT = 0.05; // clamp long frames so nothing tunnels after a hitch
@@ -18,6 +19,9 @@ const SNAGGED_SHOWN = 60;
 const ICON_BACK =
   '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>';
 
+const ICON_TROPHY =
+  '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>';
+
 function template() {
   return `
 <canvas class="fairy-canvas" data-el="canvas"></canvas>
@@ -25,7 +29,16 @@ function template() {
   <button class="icon-btn" type="button" data-el="back" aria-label="Back to the fruit">${ICON_BACK}</button>
   <h1>TOOT FAIRY</h1>
   <output class="fairy-score" data-el="score" aria-live="off" hidden>0</output>
+  <button class="icon-btn icon-btn-end" type="button" data-el="board-open" aria-label="Leaderboard" aria-haspopup="dialog">${ICON_TROPHY}</button>
 </header>
+<dialog class="board-dialog" data-el="board-dialog" aria-labelledby="tf-board-title">
+  <div class="board">
+    <h3 id="tf-board-title">LEADERBOARD</h3>
+    <ol data-el="dialog-list"></ol>
+    <p class="board-note" data-el="dialog-note" hidden></p>
+    <button type="button" class="text-btn" data-el="board-close">CLOSE</button>
+  </div>
+</dialog>
 <div class="fairy-start" data-el="start">
   <div class="scene">
     <img class="scene-ring" src="${asset('img/all_fruits.webp')}" alt="" width="800" height="822" draggable="false">
@@ -119,6 +132,7 @@ export class FairyScreen {
 
   deactivate() {
     this._active = false;
+    this._closeBoard();
     this._root.hidden = true;
     this._stopLoop();
     this._playing = false;
@@ -196,6 +210,8 @@ export class FairyScreen {
     this._el['name-form'].hidden = true;
     this._el.board.hidden = true;
     this._el.score.hidden = false;
+    this._el['board-open'].hidden = true;
+    this._closeBoard();
     this._updateScore();
     this._startLoop();
   }
@@ -206,6 +222,7 @@ export class FairyScreen {
     this._el.start.hidden = false;
     this._el.over.hidden = true;
     this._el.score.hidden = true;
+    this._el['board-open'].hidden = false;
     this._renderer.ctx.clearRect(0, 0, this._renderer.canvas.width, this._renderer.canvas.height);
   }
 
@@ -345,7 +362,7 @@ export class FairyScreen {
     el['name-form'].hidden = true;
     el.fruits.hidden = true;
     el.board.hidden = false;
-    el['board-list'].innerHTML = '<li class="board-empty">…</li>';
+    showBoardLoading(el['board-list'], el['board-note']);
     let entries;
     let rank = -1;
     let offline = false;
@@ -354,33 +371,28 @@ export class FairyScreen {
     } else {
       entries = await this._leaderboard.top();
     }
-    this._renderBoard(entries, rank, offline);
+    renderBoard(el['board-list'], el['board-note'], entries, rank, offline);
   }
 
-  _renderBoard(entries, rank, offline) {
-    const list = this._el['board-list'];
-    list.textContent = '';
-    if (!entries.length) {
-      const li = document.createElement('li');
-      li.className = 'board-empty';
-      li.textContent = 'No scores yet!';
-      list.append(li);
-    }
-    entries.forEach((entry, i) => {
-      const li = document.createElement('li');
-      if (i === rank) li.className = 'is-player';
-      const pos = document.createElement('span');
-      pos.textContent = `${i + 1}.`;
-      const name = document.createElement('span');
-      name.textContent = entry.name;
-      const score = document.createElement('span');
-      score.textContent = String(entry.score);
-      li.append(pos, name, score);
-      list.append(li);
-    });
-    const note = this._el['board-note'];
-    note.hidden = !offline;
-    note.textContent = offline ? 'Offline: saved on this device' : '';
+  /** Leaderboard dialog, opened from the trophy on the start screen. */
+  async _openBoard() {
+    const el = this._el;
+    const dialog = /** @type {HTMLDialogElement} */ (el['board-dialog']);
+    if (dialog.open) return;
+    this._audio.unlock();
+    this._audio.play(SOUNDS.button);
+    showBoardLoading(el['dialog-list'], el['dialog-note']);
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute('open', '');
+    const entries = await this._leaderboard.top();
+    if (dialog.open) renderBoard(el['dialog-list'], el['dialog-note'], entries);
+  }
+
+  _closeBoard() {
+    const dialog = /** @type {HTMLDialogElement} */ (this._el['board-dialog']);
+    if (!dialog.open) return;
+    if (dialog.close) dialog.close();
+    else dialog.removeAttribute('open');
   }
 
   _bindUi() {
@@ -396,6 +408,12 @@ export class FairyScreen {
       this._startGame();
     });
     el.again.addEventListener('click', () => this._startGame());
+    el['board-open'].addEventListener('click', () => this._openBoard());
+    el['board-close'].addEventListener('click', () => this._closeBoard());
+    // Tap outside the panel (on the backdrop) closes; Escape closes natively.
+    el['board-dialog'].addEventListener('click', (e) => {
+      if (e.target === el['board-dialog']) this._closeBoard();
+    });
     el.skip.addEventListener('click', () => this._finish(false));
     el['name-form'].addEventListener('submit', (e) => {
       e.preventDefault();
